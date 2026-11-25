@@ -112,6 +112,22 @@ def _finite_real(value: Real, name: str) -> float:
     return result
 
 
+def _normalized_wasserstein(reference: np.ndarray, distance: float) -> float | None:
+    # Scale by a power of two before squaring deviations, preserving float precision.
+    magnitude = max(abs(reference.min()), abs(reference.max()))
+    _, reference_exponent = np.frexp(magnitude)
+    scaled = np.ldexp(reference, -reference_exponent)
+    scaled -= scaled[0]  # Identical observations now have exactly zero deviation.
+    deviation = np.std(scaled)
+    if deviation == 0:
+        return None
+    # Combine exponents at the end so intermediate values stay representable.
+    fraction, distance_exponent = np.frexp(distance)
+    with np.errstate(over="ignore"):
+        normalized = np.ldexp(fraction / deviation, distance_exponent - reference_exponent)
+    return float(normalized) if np.isfinite(normalized) else None
+
+
 def compare_frames(
     reference: pd.DataFrame,
     current: pd.DataFrame,
@@ -152,7 +168,7 @@ def compare_frames(
         ref_missing = float(reference[name].isna().mean())
         cur_missing = float(current[name].isna().mean())
         ks = ks_2samp(ref, cur) if enough else None
-        scale = float(np.std(ref)) if len(ref) else 0.0
+        distance = float(wasserstein_distance(ref, cur)) if enough else None
         features.append(
             {
                 "name": name,
@@ -160,9 +176,9 @@ def compare_frames(
                 "ks": float(ks.statistic) if ks is not None else None,
                 "p_value": float(ks.pvalue) if ks is not None else None,
                 "q_value": None,
-                "wasserstein": float(wasserstein_distance(ref, cur)) if enough else None,
+                "wasserstein": distance,
                 "normalized_wasserstein": (
-                    float(wasserstein_distance(ref, cur) / scale) if enough and scale > 0 else None
+                    _normalized_wasserstein(ref, distance) if distance is not None else None
                 ),
                 "reference_mean": float(np.mean(ref)) if len(ref) else None,
                 "current_mean": float(np.mean(cur)) if len(cur) else None,

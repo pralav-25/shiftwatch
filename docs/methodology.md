@@ -38,7 +38,7 @@ SciPy's two-sided `ks_2samp` compares the empirical cumulative distributions of 
 
 A distribution alert requires both PSI ≥ threshold and adjusted p ≤ alpha. BH's usual false-discovery guarantees require independence or suitable positive dependence. Correlated real-world features may violate those assumptions. KS assumes independent continuous observations; rounded values and ties affect p-value calibration. The code uses SciPy's automatic method and does not claim exact calibration for Wine's rounded measurements.
 
-The report also includes Wasserstein distance in original feature units and normalized by the reference population standard deviation. Normalized distance is null when the reference standard deviation is zero.
+The report includes Wasserstein distance in original feature units and normalized by the reference population standard deviation. The normalized distance is null when the reference values are constant or the ratio exceeds the finite floating-point range.
 
 ### Missingness
 
