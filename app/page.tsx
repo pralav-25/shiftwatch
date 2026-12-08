@@ -139,6 +139,7 @@ export default function Home() {
   const [importError, setImportError] = useState('');
   const [importing, setImporting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const importRequest = useRef(0);
   const [scenarioId, setScenarioId] = useState('severe');
   const scenario =
     report.scenarios.find((s) => s.id === scenarioId) ?? report.scenarios[0];
@@ -261,12 +262,15 @@ export default function Home() {
   }, []);
   async function loadReport(file?: File) {
     if (!file) return;
+    const request = ++importRequest.current;
     setImportError('');
     setImporting(true);
     try {
       if (file.size > 5_000_000)
         throw new Error('Choose a report smaller than 5 MB.');
-      const next = parseReport(JSON.parse(await file.text()));
+      const contents = await file.text();
+      if (request !== importRequest.current) return;
+      const next = parseReport(JSON.parse(contents));
       setReport(next);
       setScenarioId(next.scenarios[0].id);
       setThreshold(next.scenarios[0].drift.config.psi_threshold);
@@ -274,6 +278,7 @@ export default function Home() {
       setQuery('');
       setOnlyAlerts(false);
     } catch (error) {
+      if (request !== importRequest.current) return;
       setImportError(
         error instanceof SyntaxError
           ? 'This file is not valid JSON. Export a report with the Python CLI.'
@@ -282,11 +287,17 @@ export default function Home() {
             : 'Could not read this report.',
       );
     } finally {
-      setImporting(false);
-      if (inputRef.current) inputRef.current.value = '';
+      if (request === importRequest.current) {
+        setImporting(false);
+        if (inputRef.current) inputRef.current.value = '';
+      }
     }
   }
   function restoreDemo() {
+    // A pending file read must not replace the user's restored demo later.
+    importRequest.current += 1;
+    setImporting(false);
+    if (inputRef.current) inputRef.current.value = '';
     setReport(demo);
     setScenarioId('severe');
     setThreshold(0.2);
